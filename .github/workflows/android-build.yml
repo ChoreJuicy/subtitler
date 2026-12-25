@@ -35,13 +35,24 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android platform, build-tools, NDK and CMake
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "::error::Android SDK not found at $SDK_ROOT"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER=$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
 
       - name: Cache sherpa-onnx AAR
         id: cache-sherpa
@@ -61,17 +72,14 @@ jobs:
           AAR_URL=$(curl -fsSL \
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
-            "$API_URL" | python3 -c "
-          import json, sys
-          data = json.load(sys.stdin)
-          assets = [a for a in data.get('assets', []) if a['name'].endswith('.aar')]
-          if not assets:
-              sys.exit('ERROR: No .aar asset found in sherpa-onnx release')
-          # 优先选择包含全部 ABI 或通用版 android aar，避免只选到特殊版本
-          preferred = [a for a in assets if 'static' not in a['name'].lower() and 'rknn' not in a['name'].lower() and 'qnn' not in a['name'].lower()]
-          chosen = (preferred or assets)[0]
-          print(chosen['browser_download_url'])
-          ")
+            "$API_URL" | jq -r '
+              [.assets[] | select(.name | endswith(".aar"))] as $all |
+              ([$all[] | select((.name | ascii_downcase) | (contains("static") or contains("rknn") or contains("qnn")) | not)] + $all)[0].browser_download_url // empty
+            ')
+          if [ -z "$AAR_URL" ]; then
+            echo "::error::No .aar asset found in sherpa-onnx release ${SHERPA_TAG}"
+            exit 1
+          fi
           echo "Downloading sherpa-onnx AAR from: $AAR_URL"
           curl -fL -o app/libs/sherpa-onnx.aar "$AAR_URL"
           ls -lh app/libs/sherpa-onnx.aar
@@ -125,3 +133,4 @@ jobs:
           name: unit-test-reports
           path: app/build/reports/tests/testDebugUnitTest/
           retention-days: 7
+          if-no-files-found: ignore
