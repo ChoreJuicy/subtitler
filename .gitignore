@@ -1,0 +1,33 @@
+# Gradle 与构建产物
+.gradle/
+build/
+app/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE 文件
+*.iml
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# 云端拉取的二进制依赖与第三方源码
+app/libs/*.aar
+app/src/main/cpp/third_party/llama.cpp/
+
+# 离线大模型文件（绝不入库）
+*.onnx
+*.gguf
+*.bin
+models/
+
+# 签名与敏感文件
+*.jks
+*.keystore
+keystore.properties
+
+# 临时执行记录
+.superpowers/
