@@ -34,6 +34,7 @@ import com.zimujun.app.pipeline.SherpaAsrEngine
 import com.zimujun.app.pipeline.SubtitlePipeline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,6 +70,9 @@ class AudioCaptureService : Service() {
     private var audioRecord: AudioRecord? = null
     private var captureThread: Thread? = null
     private var pipeline: SubtitlePipeline? = null
+    private var sessionJob: Job? = null
+    private var subtitleCollectJob: Job? = null
+    private var drmCollectJob: Job? = null
 
     private var activeSource: CaptureSource = CaptureSource.PLAYBACK_CAPTURE
     private var locked: Boolean = false
@@ -226,7 +230,8 @@ class AudioCaptureService : Service() {
         }
 
         // 后台异步加载 Sherpa-ONNX 与 HY-MT1.5-1.8B，避免阻塞主线程
-        serviceScope.launch(Dispatchers.IO) {
+        sessionJob?.cancel()
+        sessionJob = serviceScope.launch(Dispatchers.IO) {
             val initResult = runCatching {
                 val asr = SherpaAsrEngine(modelStore, prefs.languageMode)
                 val mt = LlamaMtEngine(modelStore)
@@ -248,12 +253,14 @@ class AudioCaptureService : Service() {
                 newPipeline.start(activeSource)
 
                 // 订阅字幕输出与 DRM 静音警告
-                serviceScope.launch {
+                subtitleCollectJob?.cancel()
+                drmCollectJob?.cancel()
+                subtitleCollectJob = serviceScope.launch {
                     newPipeline.subtitleFlow.collect { display ->
                         overlay.updateSubtitle(display)
                     }
                 }
-                serviceScope.launch {
+                drmCollectJob = serviceScope.launch {
                     newPipeline.drmSilenceWarning.collect { warning ->
                         overlay.setDrmWarning(warning)
                     }
@@ -386,6 +393,12 @@ class AudioCaptureService : Service() {
 
     private fun cleanupAndStopSelf(callStopSelf: Boolean = true) {
         if (!isCleaningUp.compareAndSet(false, true)) return
+        sessionJob?.cancel()
+        sessionJob = null
+        subtitleCollectJob?.cancel()
+        subtitleCollectJob = null
+        drmCollectJob?.cancel()
+        drmCollectJob = null
         stopCaptureLoopOnly()
         pipeline?.stop()
         pipeline = null

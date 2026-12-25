@@ -49,6 +49,7 @@ class ModelDownloader(
                 val totalBytes = if (contentLength > 0L) startOffset + contentLength else -1L
 
                 var downloaded = startOffset
+                var lastProgressMs = 0L
                 FileOutputStream(partFile, append).use { out ->
                     body.byteStream().use { input ->
                         val buffer = ByteArray(64 * 1024)
@@ -58,7 +59,11 @@ class ModelDownloader(
                             if (read <= 0) break
                             out.write(buffer, 0, read)
                             downloaded += read
-                            onProgress(downloaded, totalBytes)
+                            val now = System.currentTimeMillis()
+                            if (now - lastProgressMs >= 100L || (totalBytes > 0L && downloaded >= totalBytes)) {
+                                lastProgressMs = now
+                                onProgress(downloaded, totalBytes)
+                            }
                         }
                         out.flush()
                     }
