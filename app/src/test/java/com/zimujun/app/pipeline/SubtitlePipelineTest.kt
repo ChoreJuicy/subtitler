@@ -3,9 +3,9 @@ package com.zimujun.app.pipeline
 import com.zimujun.app.model.AsrUtterance
 import com.zimujun.app.model.CaptureSource
 import com.zimujun.app.model.LanguageMode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -13,7 +13,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.ArrayDeque
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubtitlePipelineTest {
@@ -100,12 +102,24 @@ class SubtitlePipelineTest {
         pipeline.stop()
     }
 
+    private class ManualDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.addLast(block)
+        }
+
+        fun runAllPending() {
+            while (queue.isNotEmpty()) {
+                queue.removeFirst().run()
+            }
+        }
+    }
+
     @Test
     fun dropsOldestSegmentWhenTranslationQueueOverflows() = runTest {
-        val asrScheduler = TestCoroutineScheduler()
-        val mtScheduler = TestCoroutineScheduler()
-        val asrDispatcher = StandardTestDispatcher(asrScheduler)
-        val mtDispatcher = StandardTestDispatcher(mtScheduler)
+        val asrDispatcher = StandardTestDispatcher(testScheduler)
+        val mtDispatcher = ManualDispatcher()
         var emitIndex = 0
         val fakeAsr = FakeAsr(dynamicOutput = {
             emitIndex++
@@ -125,10 +139,11 @@ class SubtitlePipelineTest {
         // 先让 ASR 连续产出 4 句，同时翻译线程尚未消费，验证容量 1 + DROP_OLDEST
         repeat(4) {
             pipeline.submitPcm16(ShortArray(160) { 1000 }, 160)
-            asrScheduler.runCurrent()
+            runCurrent()
         }
-        // 现在才让翻译线程开始执行
-        mtScheduler.runCurrent()
+        // 现在才放行翻译线程消费队列
+        mtDispatcher.runAllPending()
+        runCurrent()
 
         assertEquals(1, fakeMt.callCount)
         assertEquals(listOf("sentence 4"), fakeMt.received.toList())

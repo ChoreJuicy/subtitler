@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.zimujun.app.MainActivity
+import com.zimujun.app.R
 import com.zimujun.app.model.CaptureSource
 
 /**
@@ -77,7 +78,7 @@ class CaptureNotifier(private val context: Context) {
 
         val sourceLabel = if (source == CaptureSource.PLAYBACK_CAPTURE) "系统内录" else "麦克风拾音"
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_stat_subtitle)
             .setContentTitle("字幕君 · $sourceLabel")
             .setContentText(statusText)
             .setContentIntent(openIntent)
@@ -99,7 +100,7 @@ class CaptureNotifier(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_stat_subtitle)
             .setContentTitle("字幕君已停止")
             .setContentText("录屏授权已因锁屏或手动停止而结束，点此重新开启")
             .setContentIntent(openIntent)

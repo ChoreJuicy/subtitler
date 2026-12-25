@@ -35,7 +35,7 @@ object ModelCatalog {
             fileName = "silero_vad.onnx",
             approxBytes = 2L * 1024L * 1024L,
             minValidBytes = 100L * 1024L,
-            mirrorUrl = "https://hf-mirror.com/csukuangfj/sherpa-onnx-vad-models/resolve/main/silero_vad.onnx",
+            mirrorUrl = "https://hf-mirror.com/csukuangfj/vad/resolve/main/silero_vad.onnx",
         ),
         ModelSpec(
             id = ModelId.SENSE_VOICE_MODEL,

@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       sherpa_onnx_tag:
-        description: "可选：指定 sherpa-onnx release tag（如 v1.10.35 / v2.0.4），留空则自动拉取最新"
+        description: "可选：指定 sherpa-onnx release tag（如 v2.0.4），默认锁定已实测包含 AAR 的 v2.0.4"
         required: false
-        default: ""
+        default: "v2.0.4"
       llama_cpp_ref:
         description: "可选：指定 llama.cpp 分支或 tag"
         required: false
@@ -48,20 +48,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/libs
-          key: sherpa-onnx-aar-${{ inputs.sherpa_onnx_tag || 'latest' }}
+          key: sherpa-onnx-aar-${{ inputs.sherpa_onnx_tag || 'v2.0.4' }}
 
       - name: Download sherpa-onnx Android AAR
         if: steps.cache-sherpa.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          SHERPA_TAG: ${{ inputs.sherpa_onnx_tag }}
+          SHERPA_TAG: ${{ inputs.sherpa_onnx_tag || 'v2.0.4' }}
         run: |
           mkdir -p app/libs
-          if [ -n "$SHERPA_TAG" ]; then
-            API_URL="https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/${SHERPA_TAG}"
-          else
-            API_URL="https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest"
-          fi
+          API_URL="https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/${SHERPA_TAG}"
           AAR_URL=$(curl -fsSL \
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \

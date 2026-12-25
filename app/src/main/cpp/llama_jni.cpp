@@ -116,7 +116,7 @@ Java_com_zimujun_app_pipeline_LlamaMtEngine_nativeLoad(
     g_backend_initialized = true;
 
     llama_model_params mparams = llama_model_default_params();
-    mparams.use_mmap = true;
+    mparams.load_mode = LLAMA_LOAD_MODE_MMAP;
     mparams.n_gpu_layers = 0;
 
     g_model = llama_model_load_from_file(path.c_str(), mparams);

@@ -140,15 +140,15 @@ object SubtitleFormatter {
             return truncated
         }
 
-        // 在接近中点位置寻找自然标点或空格断行
+        // 在接近中点位置寻找自然标点或空格断行；若无标点则居中均衡断行，避免末尾孤字
         val idealSplit = truncated.length / 2
         val minSplit = (idealSplit - 6).coerceAtLeast(4)
-        val maxSplit = (idealSplit + 6).coerceAtMost(truncated.length - 2)
+        val maxSplit = (idealSplit + 6).coerceAtMost(truncated.length - 4).coerceAtLeast(minSplit)
         val breakIndex = (minSplit..maxSplit)
             .filter { truncated[it] in CLAUSE_BREAK_CHARS || truncated[it] == ' ' }
             .minByOrNull { kotlin.math.abs(it - idealSplit) }
             ?.let { if (truncated[it] == ' ') it else it + 1 }
-            ?: safeLineChars.coerceAtMost(truncated.length - 1)
+            ?: idealSplit.coerceAtMost(safeLineChars).coerceAtLeast(1)
 
         val line1 = truncated.substring(0, breakIndex).trim()
         val line2 = truncated.substring(breakIndex).trim()
